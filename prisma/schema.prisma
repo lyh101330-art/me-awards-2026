@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model EventConfig {
+  id                 Int      @id @default(1)
+  title              String   @default("2026 年度日漫颁奖典礼")
+  subtitle           String   @default("ANIME AWARDS 2026 · 致敬年度神作，清算年度大雷")
+  phase              String   @default("NOMINATION") // NOMINATION | CURATION | VOTING | REVEAL
+  nominationDeadline String?  @default("2026-12-31 23:59")
+  votingDeadline     String?  @default("2027-01-15 23:59")
+  announcement       String?
+  ipSoftLimit        Int      @default(5)
+  updatedAt          DateTime @updatedAt
+}
+
+model Award {
+  id          Int          @id @default(autoincrement())
+  slug        String       @unique
+  name        String
+  englishName String?
+  description String
+  category    String // main | craft | genre | razzie
+  theme       String       @default("gold") // gold | razzie
+  nomineeType String       @default("anime") // anime | song | episode
+  sortOrder   Int
+  nominations Nomination[]
+  nominees    Nominee[]
+  voteItems   VoteItem[]
+}
+
+model AnimeCatalog {
+  id          Int          @id @default(autoincrement())
+  bgmId       Int?         @unique
+  titleCn     String
+  titleJp     String?
+  coverUrl    String?
+  airDate     String?
+  summary     String?
+  createdAt   DateTime     @default(now())
+  nominations Nomination[]
+  nominees    Nominee[]
+}
+
+model NominationSubmission {
+  id         String       @id @default(cuid())
+  voterHash  String       @unique
+  ipHash     String
+  uaHash     String
+  isFlagged  Boolean      @default(false)
+  flagReason String?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+  items      Nomination[]
+
+  @@index([ipHash])
+}
+
+model Nomination {
+  id           Int                  @id @default(autoincrement())
+  submissionId String
+  awardId      Int
+  animeId      Int?
+  bgmId        Int?
+  title        String
+  subDetail    String?
+  coverUrl     String?
+  reason       String?
+  createdAt    DateTime             @default(now())
+  submission   NominationSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  award        Award                @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  anime        AnimeCatalog?        @relation(fields: [animeId], references: [id], onDelete: SetNull)
+
+  @@unique([submissionId, awardId])
+  @@index([awardId])
+}
+
+model Nominee {
+  id        Int           @id @default(autoincrement())
+  awardId   Int
+  animeId   Int?
+  bgmId     Int?
+  title     String
+  subDetail String?
+  coverUrl  String?
+  mediaUrl  String?
+  tagline   String?
+  sortOrder Int           @default(0)
+  createdAt DateTime      @default(now())
+  award     Award         @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  anime     AnimeCatalog? @relation(fields: [animeId], references: [id], onDelete: SetNull)
+  voteItems VoteItem[]
+
+  @@index([awardId])
+}
+
+model Vote {
+  id         String     @id @default(cuid())
+  voterHash  String     @unique
+  ipHash     String
+  uaHash     String
+  isFlagged  Boolean    @default(false)
+  flagReason String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  items      VoteItem[]
+
+  @@index([ipHash])
+}
+
+model VoteItem {
+  id        Int     @id @default(autoincrement())
+  voteId    String
+  awardId   Int
+  nomineeId Int
+  rank      Int // 1, 2, 3
+  points    Int // 3, 2, 1
+  vote      Vote    @relation(fields: [voteId], references: [id], onDelete: Cascade)
+  award     Award   @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  nominee   Nominee @relation(fields: [nomineeId], references: [id], onDelete: Cascade)
+
+  @@unique([voteId, awardId, rank])
+  @@unique([voteId, awardId, nomineeId])
+  @@index([awardId])
+  @@index([nomineeId])
+}
